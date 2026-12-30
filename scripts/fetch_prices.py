@@ -15,6 +15,8 @@ import os
 import ssl
 import time
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 DATA = r"C:\Users\Tr7\Trades\Data"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
@@ -31,13 +33,15 @@ def fetch(sym, p1=P_START):
            f"?period1={p1}&period2={NOW}&interval=1d&events=splits")
     d = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
     res = d["chart"]["result"][0]
+    # label bars by the exchange's own date; this PC's timezone puts US winter opens on the next day
+    tz = ZoneInfo(res["meta"]["exchangeTimezoneName"])
     closes = {}
     for ts, c in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
         if c is not None:
-            closes[time.strftime("%Y-%m-%d", time.localtime(ts))] = round(c, 4)
+            closes[datetime.fromtimestamp(ts, tz).date().isoformat()] = round(c, 4)
     splits = {}
     for ev in (res.get("events", {}).get("splits", {}) or {}).values():
-        splits[time.strftime("%Y-%m-%d", time.localtime(ev["date"]))] = ev["numerator"] / ev["denominator"]
+        splits[datetime.fromtimestamp(ev["date"], tz).date().isoformat()] = ev["numerator"] / ev["denominator"]
     return {"close": closes, "splits": splits}
 
 
